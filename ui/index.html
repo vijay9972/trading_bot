@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance Futures Testnet — Trading Bot UI</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: #0d0f12;
+      color: #c8d0dc;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: #141720;
+      border-bottom: 1px solid #1e2430;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .logo { font-size: 13px; font-weight: 600; color: #f0b90b; letter-spacing: 0.08em; text-transform: uppercase; }
+    .divider-v { width: 1px; height: 16px; background: #2a3040; }
+    .badge { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 3px; letter-spacing: 0.06em; text-transform: uppercase; }
+    .badge-green { background: #1a2a1a; color: #4caf7d; border: 1px solid #2a4030; }
+    .badge-blue  { background: #0d1520; color: #5b9cf6; border: 1px solid #1a2a40; }
+    .badge-amber { background: #1a1204; color: #f0b90b; border: 1px solid #3a2a04; }
+    .topbar-right { font-size: 11px; color: #4a5568; font-family: 'IBM Plex Mono', monospace; }
+
+    .server-status { display: flex; align-items: center; gap: 6px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: #4a5568; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #4a5568; transition: background 0.3s; }
+    .status-dot.connected    { background: #4caf7d; }
+    .status-dot.disconnected { background: #ff4d4d; }
+
+    .main-grid { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 82px); }
+
+    .sidebar {
+      background: #111318; border-right: 1px solid #1e2430;
+      overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .panel { background: #141720; border: 1px solid #1e2430; border-radius: 6px; overflow: hidden; }
+    .panel-header {
+      padding: 10px 14px; border-bottom: 1px solid #1e2430;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      color: #4a5568; display: flex; align-items: center; gap: 8px;
+    }
+    .panel-dot { width: 6px; height: 6px; border-radius: 50%; background: #f0b90b; }
+    .panel-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
+    .field-label { font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #4a5568; }
+    .field-input {
+      background: #0d0f12; border: 1px solid #1e2430; border-radius: 4px;
+      padding: 8px 10px; font-size: 13px; font-family: 'IBM Plex Mono', monospace;
+      color: #c8d0dc; width: 100%; outline: none; transition: border-color 0.15s;
+    }
+    .field-input:focus { border-color: #f0b90b44; }
+
+    .side-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .side-btn {
+      padding: 8px; border-radius: 4px; border: 1px solid #1e2430;
+      background: #0d0f12; cursor: pointer;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      transition: all 0.15s; text-align: center; font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .side-btn.buy  { color: #4caf7d; }
+    .side-btn.sell { color: #ff4d4d; }
+    .side-btn.buy.active  { background: #0d2016; border-color: #4caf7d55; }
+    .side-btn.sell.active { background: #1a0d0d; border-color: #ff4d4d55; }
+    .side-btn:hover:not(.active) { border-color: #2a3040; }
+
+    .type-select {
+      background: #0d0f12; border: 1px solid #1e2430; border-radius: 4px;
+      padding: 8px 10px; font-size: 13px; font-family: 'IBM Plex Mono', monospace;
+      color: #c8d0dc; width: 100%; outline: none; cursor: pointer;
+    }
+
+    .submit-btn {
+      width: 100%; padding: 11px; border-radius: 4px; border: none; cursor: pointer;
+      font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      font-family: 'IBM Plex Sans', sans-serif; transition: opacity 0.15s; margin-top: 4px;
+    }
+    .submit-btn.buy  { background: #4caf7d; color: #0a1a10; }
+    .submit-btn.sell { background: #ff4d4d; color: #1a0808; }
+    .submit-btn:hover    { opacity: 0.9; }
+    .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .error-msg {
+      font-size: 11px; color: #ff6b6b; font-family: 'IBM Plex Mono', monospace;
+      padding: 6px 10px; background: #1a0d0d; border-radius: 4px;
+      border-left: 2px solid #ff4d4d; display: none;
+    }
+    .error-msg.visible { display: block; }
+
+    .content-area { display: flex; flex-direction: column; overflow: hidden; }
+    .response-area {
+      flex: 1; padding: 20px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .empty-state {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; height: 100%;
+    }
+    .empty-icon { font-size: 28px; color: #1e2430; font-family: monospace; }
+    .empty-text { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #2a3040; }
+
+    .order-card {
+      background: #141720; border: 1px solid #1e2430;
+      border-radius: 6px; overflow: hidden; animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+    .order-card-header {
+      padding: 10px 16px; border-bottom: 1px solid #1e2430;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .order-title { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #6b7a8d; }
+
+    .status-pill { font-size: 10px; font-weight: 600; padding: 3px 10px; border-radius: 3px; letter-spacing: 0.08em; text-transform: uppercase; }
+    .status-filled  { background: #0d2016; color: #4caf7d; border: 1px solid #4caf7d33; }
+    .status-new     { background: #0d1520; color: #5b9cf6; border: 1px solid #5b9cf633; }
+    .status-pending { background: #1a1508; color: #f0b90b; border: 1px solid #f0b90b33; }
+
+    .order-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: #1e2430; }
+    .order-cell  { background: #141720; padding: 12px 16px; }
+    .cell-label  { font-size: 10px; color: #4a5568; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+    .cell-value  { font-size: 14px; font-family: 'IBM Plex Mono', monospace; font-weight: 500; color: #c8d0dc; }
+    .cell-value.green { color: #4caf7d; }
+    .cell-value.red   { color: #ff4d4d; }
+    .cell-value.amber { color: #f0b90b; }
+
+    .log-panel {
+      height: 200px; border-top: 1px solid #1e2430;
+      background: #0a0c0f; display: flex; flex-direction: column;
+    }
+    .log-header {
+      padding: 8px 16px; border-bottom: 1px solid #1e2430;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      color: #4a5568; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .log-dot-live { width: 6px; height: 6px; border-radius: 50%; background: #4caf7d; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+    .log-body {
+      flex: 1; overflow-y: auto; padding: 8px 16px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.7;
+    }
+    .log-line              { display: flex; gap: 10px; }
+    .log-ts                { color: #2a3a50; flex-shrink: 0; }
+    .log-level-info        { color: #5b9cf6; flex-shrink: 0; min-width: 46px; }
+    .log-level-error       { color: #ff6b6b; flex-shrink: 0; min-width: 46px; }
+    .log-level-warn        { color: #f0b90b; flex-shrink: 0; min-width: 46px; }
+    .log-msg               { color: #6b7a8d; }
+    .log-msg.highlight     { color: #c8d0dc; }
+
+    .spinner {
+      display: inline-block; width: 12px; height: 12px;
+      border: 1.5px solid #2a3040; border-top-color: #f0b90b;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .thinking-row {
+      display: flex; align-items: center; padding: 12px 16px;
+      font-size: 12px; color: #4a5568; font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* Server config strip */
+    .config-strip {
+      background: #111318; border-bottom: 1px solid #1e2430;
+      padding: 7px 20px; display: flex; align-items: center; gap: 10px;
+    }
+    .config-strip label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #4a5568; white-space: nowrap; }
+    .config-strip input {
+      width: 220px; background: #0d0f12; border: 1px solid #1e2430;
+      border-radius: 4px; padding: 5px 10px; font-size: 12px;
+      font-family: 'IBM Plex Mono', monospace; color: #c8d0dc; outline: none;
+    }
+    .config-strip input:focus { border-color: #f0b90b44; }
+    .ping-btn {
+      padding: 5px 14px; border-radius: 4px; border: 1px solid #2a3040;
+      background: #0d0f12; color: #6b7a8d; font-size: 11px; cursor: pointer;
+      font-family: 'IBM Plex Mono', monospace; transition: all 0.15s; white-space: nowrap;
+    }
+    .ping-btn:hover { border-color: #f0b90b44; color: #f0b90b; }
+    .config-hint { font-size: 10px; color: #2a3040; font-family: 'IBM Plex Mono', monospace; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="logo">⬡ BinanceBot</span>
+      <div class="divider-v"></div>
+      <span class="badge badge-green">Testnet</span>
+      <span class="badge badge-blue">USDT-M Futures</span>
+      <span class="badge badge-amber">Flask + Python</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="server-status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">checking server...</span>
+      </div>
+      <div class="topbar-right" id="clock">—</div>
+    </div>
+  </div>
+
+  <div class="config-strip">
+    <label>Server URL</label>
+    <input type="text" id="serverUrl" value="http://localhost:5000" />
+    <button class="ping-btn" onclick="pingServer()">Ping</button>
+    <span class="config-hint">Run: python server.py</span>
+  </div>
+
+  <div class="main-grid">
+    <div class="sidebar">
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot"></div>Order Entry</div>
+        <div class="panel-body">
+
+          <div class="field-group">
+            <div class="field-label">Symbol</div>
+            <input class="field-input" id="symbol" value="BTCUSDT" placeholder="BTCUSDT" />
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Side</div>
+            <div class="side-toggle">
+              <button class="side-btn buy active" onclick="setSide('BUY')">▲ Buy</button>
+              <button class="side-btn sell" onclick="setSide('SELL')">▼ Sell</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Order Type</div>
+            <select class="type-select" id="orderType" onchange="onTypeChange()">
+              <option value="MARKET">MARKET</option>
+              <option value="LIMIT">LIMIT</option>
+              <option value="STOP_LIMIT">STOP_LIMIT</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Quantity</div>
+            <input class="field-input" id="quantity" type="number" value="0.01" step="0.001" min="0.001" />
+          </div>
+
+          <div class="field-group" id="priceGroup" style="display:none">
+            <div class="field-label">Limit Price (USDT)</div>
+            <input class="field-input" id="price" type="number" placeholder="e.g. 50000" />
+          </div>
+
+          <div class="field-group" id="stopGroup" style="display:none">
+            <div class="field-label">Stop Price (USDT)</div>
+            <input class="field-input" id="stopPrice" type="number" placeholder="e.g. 49500" />
+          </div>
+
+          <div class="error-msg" id="errorMsg"></div>
+          <button class="submit-btn buy" id="submitBtn" onclick="placeOrder()">Place Order</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-dot" style="background:#5b9cf6"></div>Validation — validators.py</div>
+        <div class="panel-body" style="gap:8px">
+          <div id="v-symbol" style="font-size:11px;color:#4a5568;font-family:'IBM Plex Mono',monospace">○ symbol — uppercase alphanumeric</div>
+          <div id="v-side"   style="font-size:11px;color:#4caf7d;font-family:'IBM Plex Mono',monospace">✓ side — BUY</div>
+          <div id="v-type"   style="font-size:11px;color:#4caf7d;font-family:'IBM Plex Mono',monospace">✓ type — MARKET</div>
+          <div id="v-qty"    style="font-size:11px;color:#4a5568;font-family:'IBM Plex Mono',monospace">○ quantity — positive number</div>
+          <div id="v-price"  style="font-size:11px;color:#2a3040;font-family:'IBM Plex Mono',monospace">— price — not required</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="content-area">
+      <div class="response-area" id="responseArea">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">[ ]</div>
+          <div class="empty-text">Awaiting order submission</div>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-header">
+          <div class="log-dot-live"></div>
+          Activity Log — logs/trading_bot.log
+        </div>
+        <div class="log-body" id="logBody">
+          <div class="log-line">
+            <span class="log-ts">--:--:--</span>
+            <span class="log-level-info">INFO </span>
+            <span class="log-msg">UI loaded — waiting for server at http://localhost:5000</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSide = 'BUY';
+    let isLoading   = false;
+    let orderCount  = 0;
+
+    function pad(n) { return String(n).padStart(2,'0'); }
+    function nowStr() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    setInterval(() => {
+      document.getElementById('clock').textContent =
+        new Date().toUTCString().replace(' GMT','') + ' UTC';
+    }, 1000);
+
+    function getServerUrl() {
+      return document.getElementById('serverUrl').value.trim().replace(/\/$/,'');
+    }
+
+    async function pingServer(silent = false) {
+      const dot  = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      try {
+        const res = await fetch(`${getServerUrl()}/health`, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          dot.className = 'status-dot connected';
+          text.textContent = 'server connected';
+          if (!silent) addLog('INFO','ui','Flask server reachable at ' + getServerUrl(), true);
+          return true;
+        }
+      } catch(_) {}
+      dot.className = 'status-dot disconnected';
+      text.textContent = 'server offline';
+      if (!silent) addLog('ERROR','ui','Cannot reach ' + getServerUrl() + ' — run: python server.py');
+      return false;
+    }
+
+    pingServer(true);
+    setInterval(() => pingServer(true), 10000);
+
+    function setSide(side) {
+      currentSide = side;
+      document.querySelectorAll('.side-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.side-btn.${side.toLowerCase()}`).classList.add('active');
+      const sb = document.getElementById('submitBtn');
+      sb.className = `submit-btn ${side === 'BUY' ? 'buy' : 'sell'}`;
+      sb.textContent = `Place ${side} Order`;
+      document.getElementById('v-side').textContent = `✓ side — ${side}`;
+      document.getElementById('v-side').style.color = '#4caf7d';
+    }
+
+    function onTypeChange() {
+      const type = document.getElementById('orderType').value;
+      document.getElementById('priceGroup').style.display = ['LIMIT','STOP_LIMIT'].includes(type) ? 'flex' : 'none';
+      document.getElementById('stopGroup').style.display  = type === 'STOP_LIMIT' ? 'flex' : 'none';
+      document.getElementById('v-type').textContent = `✓ type — ${type}`;
+      const needs = ['LIMIT','STOP_LIMIT'].includes(type);
+      document.getElementById('v-price').textContent = needs ? '○ price — required' : '— price — not required';
+      document.getElementById('v-price').style.color = needs ? '#4a5568' : '#2a3040';
+    }
+
+    function addLog(level, module, msg, highlight = false) {
+      const lb   = document.getElementById('logBody');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      const lvlClass = level === 'ERROR' ? 'log-level-error' : level === 'WARN' ? 'log-level-warn' : 'log-level-info';
+      line.innerHTML =
+        `<span class="log-ts">${nowStr()}</span>` +
+        `<span class="${lvlClass}">${level.padEnd(5)} </span>` +
+        `<span class="log-msg${highlight?' highlight':''}">${module} — ${msg}</span>`;
+      lb.appendChild(line);
+      lb.scrollTop = lb.scrollHeight;
+    }
+
+    function showError(msg) { const e = document.getElementById('errorMsg'); e.textContent = msg; e.classList.add('visible'); }
+    function clearError()   { document.getElementById('errorMsg').classList.remove('visible'); }
+
+    function validateLocally() {
+      const symbol = document.getElementById('symbol').value.trim().toUpperCase();
+      const qty    = parseFloat(document.getElementById('quantity').value);
+      const type   = document.getElementById('orderType').value;
+      const price  = parseFloat(document.getElementById('price').value);
+      const stop   = parseFloat(document.getElementById('stopPrice').value);
+
+      if (!/^[A-Z0-9]{3,12}$/.test(symbol)) {
+        showError('ERROR: Invalid symbol — must be 3–12 uppercase alphanumeric chars');
+        document.getElementById('v-symbol').textContent = '✗ symbol — invalid format';
+        document.getElementById('v-symbol').style.color = '#ff6b6b';
+        return null;
+      }
+      document.getElementById('v-symbol').textContent = `✓ symbol — ${symbol}`;
+      document.getElementById('v-symbol').style.color = '#4caf7d';
+
+      if (isNaN(qty) || qty <= 0) {
+        showError('ERROR: Quantity must be a positive number');
+        document.getElementById('v-qty').textContent = '✗ quantity — invalid';
+        document.getElementById('v-qty').style.color = '#ff6b6b';
+        return null;
+      }
+      document.getElementById('v-qty').textContent = `✓ quantity — ${qty}`;
+      document.getElementById('v-qty').style.color = '#4caf7d';
+
+      if (['LIMIT','STOP_LIMIT'].includes(type) && (isNaN(price) || price <= 0)) {
+        showError(`ERROR: ${type} orders require a --price argument`); return null;
+      }
+      if (type === 'STOP_LIMIT' && (isNaN(stop) || stop <= 0)) {
+        showError('ERROR: STOP_LIMIT orders require a --stop_price argument'); return null;
+      }
+
+      return { symbol, side: currentSide, order_type: type, quantity: qty,
+               price: isNaN(price) ? null : price, stop_price: isNaN(stop) ? null : stop };
+    }
+
+    async function placeOrder() {
+      if (isLoading) return;
+      clearError();
+      const params = validateLocally();
+      if (!params) return;
+
+      const alive = await pingServer(true);
+      if (!alive) { showError('ERROR: Flask server offline — run: python server.py'); return; }
+
+      isLoading = true;
+      const btn = document.getElementById('submitBtn');
+      btn.disabled  = true;
+      btn.innerHTML = '<span class="spinner"></span>Sending...';
+
+      const emptyState = document.getElementById('emptyState');
+      if (emptyState) emptyState.remove();
+
+      addLog('INFO','bot.validators',`all params validated — ${params.symbol} ${params.side} ${params.order_type}`, true);
+      addLog('INFO','bot.orders',`Order Request: ${params.symbol} ${params.side} ${params.order_type} qty=${params.quantity}`);
+      addLog('INFO','bot.client',`POST /place-order → ${getServerUrl()}/place-order`);
+
+      const card = document.createElement('div');
+      card.className = 'order-card'; card.id = 'thinkingCard';
+      card.innerHTML = `<div class="thinking-row"><span class="spinner"></span>Sending to Binance Testnet via Python bot...</div>`;
+      document.getElementById('responseArea').appendChild(card);
+
+      try {
+        const res  = await fetch(`${getServerUrl()}/place-order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        const data = await res.json();
+        document.getElementById('thinkingCard')?.remove();
+
+        if (!res.ok || data.error) {
+          const err = data.error || `HTTP ${res.status}`;
+          addLog('ERROR','bot.client',`BinanceAPIError: ${err}`);
+          showError(`ERROR: ${err}`);
+        } else {
+          addLog('INFO','bot.client',`API response: orderId=${data.order_id} status=${data.status}`, true);
+          addLog('INFO','bot.orders',`orderId=${data.order_id} status=${data.status} executedQty=${data.executed_qty} avgPrice=${data.avg_price}`);
+
+          orderCount++;
+          const sc = data.status === 'FILLED' ? 'status-filled' : data.status === 'NEW' ? 'status-new' : 'status-pending';
+          const sv = data.side === 'BUY' ? 'green' : 'red';
+          const ap = (data.avg_price && data.avg_price !== '0' && data.avg_price !== 'N/A')
+            ? parseFloat(data.avg_price).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+            : '—';
+
+          const oc = document.createElement('div');
+          oc.className = 'order-card';
+          oc.innerHTML = `
+            <div class="order-card-header">
+              <span class="order-title">Order #${orderCount} — ${nowStr()}</span>
+              <span class="status-pill ${sc}">${data.status}</span>
+            </div>
+            <div class="order-grid">
+              <div class="order-cell"><div class="cell-label">Symbol</div><div class="cell-value amber">${data.symbol}</div></div>
+              <div class="order-cell"><div class="cell-label">Side</div><div class="cell-value ${sv}">${data.side}</div></div>
+              <div class="order-cell"><div class="cell-label">Type</div><div class="cell-value">${data.type}</div></div>
+              <div class="order-cell"><div class="cell-label">Order ID</div><div class="cell-value">${data.order_id}</div></div>
+              <div class="order-cell"><div class="cell-label">Orig Qty</div><div class="cell-value">${data.orig_qty}</div></div>
+              <div class="order-cell"><div class="cell-label">Executed Qty</div><div class="cell-value ${data.status==='FILLED'?'green':''}">${data.executed_qty}</div></div>
+              <div class="order-cell" style="grid-column:1/-1">
+                <div class="cell-label">Avg Price (USDT)</div>
+                <div class="cell-value amber" style="font-size:18px">${ap}</div>
+              </div>
+            </div>`;
+          document.getElementById('responseArea').appendChild(oc);
+          document.getElementById('responseArea').scrollTop = 99999;
+        }
+      } catch(err) {
+        document.getElementById('thinkingCard')?.remove();
+        addLog('ERROR','ui',`Fetch failed: ${err.message} — is python server.py running?`);
+        showError('Cannot connect to server — run: python server.py');
+      }
+
+      isLoading = false;
+      btn.disabled = false;
+      btn.textContent = `Place ${currentSide} Order`;
+      btn.className = `submit-btn ${currentSide === 'BUY' ? 'buy' : 'sell'}`;
+    }
+  </script>
+</body>
+</html>
